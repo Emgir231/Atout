@@ -1975,6 +1975,10 @@ body[data-theme=seance].th-s207 .s207prog .pr .t{grid-area:t}body[data-theme=sea
 body[data-theme=seance].th-s207 .s207salle{display:flex;flex-direction:column;gap:6px;margin-top:16px}
 /* Mouvement réduit : pas d'animation propre au thème */
 
+/* Fiche élève étroite : îlot et étiquettes sur une ligne à part, étiquette trop longue coupée avec … (trois thèmes) */
+body[data-theme=seance] .pane{container-type:inline-size}
+body[data-theme=seance] .pane .pchip{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:520px){body[data-theme=seance] .pane .phead{flex-wrap:wrap}body[data-theme=seance] .pane .pchips{order:3;flex:1 1 100%;justify-content:flex-start}}
 /* Temps restant du cours en cours (bloc du jour de l'accueil) */
 body[data-theme=seance] .tleft{margin-top:12px}
 body[data-theme=seance] .tleft .tlx{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:700;margin-bottom:6px}
