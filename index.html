@@ -3231,6 +3231,8 @@ function cxCond(id) { const cd = state.conditions.find(x => x.id === id); if (!c
 function ixCond(id) { const cd = state.conditions.find(x => x.id === id); if (!cd) return; ix.mode = cd.xp < 0 ? 'remove' : 'add'; grpCond(ixTargets(), id, ` dans l'îlot ${ix.l}`); }
 /* ===== Passe-partout : la prochaine carte de l'arbre est obtenue à 0 XP, même verrouillée ===== */
 function passeOf(s, c) { return isT2(c) ? unusedCards(s).find(x => x.key === 'passe') || null : null; }
+/* ===== Autre montant : chaque bouton lit la case de sa propre fenêtre (fiche et fenêtre de la Présentation peuvent coexister) ===== */
+function xin(el, id) { const r = el && el.closest ? el.closest('.sheet, #panebody, #fullpanel') : null; return (r && r.querySelector('#' + id)) || $(id); }
 /* ===== XP de groupe : une fenêtre, classe entière ou îlot ===== */
 let grpMode = 'add';
 function grpIlots(c) { return state.planMode === 'custom' ? [] : ILOTS.filter(l => c.students.some(s => s.ilot === l)); }
@@ -4182,7 +4184,7 @@ function xpPaneHTML(c, s, panel) {
       <div class="xquick">${[1, 2, 3, 5, 10].map(n => `<button onclick="xpPick(this,${n})" aria-label="Retirer ${n} XP">−${n}</button>`).join('')}</div>
       <div class="xfree"><input type="number" inputmode="numeric" id="r-n" min="1" placeholder="Autre nombre" aria-label="Nombre d'XP à retirer"><input type="text" id="r-m" placeholder="Motif (facultatif)" aria-label="Motif du retrait"></div>
       <p class="muted xnote">Un retrait baisse aussi le total d'XP gagnés utilisé pour le Top 5.</p>
-      <button class="xgo rem" onclick="paneRemove('${cid}','${sid}')">Retirer</button>`;
+      <button class="xgo rem" onclick="paneRemove('${cid}','${sid}',this)">Retirer</button>`;
   }
   if (isBlocked(s)) {
     return `${head}<div class="xblock">${blockBadge(s)}<h3>Gain d'XP bloqué</h3><p>Oubli d'affaires : pas de gain d'XP jusqu'à ${blockTime(s)}.</p>
@@ -4201,18 +4203,18 @@ function xpPaneHTML(c, s, panel) {
   }).join('');
   return `${head}${xfavHTML(c, s, false)}${groups || '<p class="muted">Aucune condition. Ajoutes-en dans les réglages.</p>'}
     <h3>Autre montant</h3>
-    <div class="xfree"><input type="number" inputmode="numeric" id="g-n" min="1" placeholder="XP" aria-label="Nombre d'XP à ajouter"><input type="text" id="g-m" placeholder="Motif (facultatif)" aria-label="Motif du gain"><button class="xadd" onclick="freeGain('${cid}','${sid}')">Ajouter</button></div>
+    <div class="xfree"><input type="number" inputmode="numeric" id="g-n" min="1" placeholder="XP" aria-label="Nombre d'XP à ajouter"><input type="text" id="g-m" placeholder="Motif (facultatif)" aria-label="Motif du gain"><button class="xadd" onclick="freeGain('${cid}','${sid}',this)">Ajouter</button></div>
     ${undoGainHTML(c, s)}`;
 }
 function xpPick(b, n) {
-  const i = $('r-n'); if (i) i.value = n;
+  const i = xin(b, 'r-n'); if (i) i.value = n;
   b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
 }
-function paneRemove(cid, sid) {
-  const n = parseInt(($('r-n') || {}).value, 10);
+function paneRemove(cid, sid, el) {
+  const n = parseInt((xin(el, 'r-n') || {}).value, 10);
   if (!n || n < 1) { toast("Choisis ou entre un nombre d'XP"); return; }
   if (view.pane) view.pane.panel = 'fiche';
-  doRemove(cid, sid);
+  doRemove(cid, sid, el);
 }
 
 /* ----- Annuler le dernier gain d'un élève (même s'il date d'un autre cours) ----- */
@@ -5375,7 +5377,7 @@ function gainHTML(cid, sid, from) {
     ${groups || '<p class="muted">Aucune condition. Ajoutes-en dans les réglages.</p>'}
     <h3>Autre montant</h3>
     <div class="two"><input type="number" inputmode="numeric" id="g-n" min="1" placeholder="XP"><input type="text" id="g-m" placeholder="Motif (facultatif)"></div>
-    <button class="btn primary wide" onclick="freeGain('${cid}','${sid}')">Ajouter</button>`;
+    <button class="btn primary wide" onclick="freeGain('${cid}','${sid}',this)">Ajouter</button>`;
 }
 /* Après un gain : la fenêtre reste ouverte et se met à jour sur place */
 function gainDone(msg, u, cid, sid) {
@@ -5408,10 +5410,10 @@ async function applyGain(cid, sid, condId) {
   queueFlash([s.id], 'gain');
   gainDone(`+${cd.xp} XP pour ${s.prenom || s.nom}`, u, cid, sid);
 }
-function freeGain(cid, sid) {
-  const n = parseInt($('g-n').value, 10);
+function freeGain(cid, sid, el) {
+  const n = parseInt(xin(el, 'g-n').value, 10);
   if (!n || n < 1) { toast('Entre un nombre d\'XP'); return; }
-  const c = getClass(cid), s = getStudent(c, sid), m = $('g-m').value.trim();
+  const c = getClass(cid), s = getStudent(c, sid), m = xin(el, 'g-m').value.trim();
   if (isBlocked(s)) { buzz([50, 50, 50]); toast(`Gain bloqué jusqu'à ${blockTime(s)}`); return; }
   const u = snapUndo([s]);
   s.xp += n; s.total += n; logH(s, m || 'Ajout manuel', n, 'gain'); buzz(30);
@@ -5425,17 +5427,17 @@ function openRemoveSheet(cid, sid, from) {
   openSheet(`${backBtn(cid, sid, from)}<h2>Retirer des XP</h2><p class="muted"><b>${esc(s.nom)}</b> ${esc(s.prenom)}${pressHideXP() ? '' : `, ${s.xp} XP`}</p>
     <button class="btn wide" style="margin:12px 0 4px" onclick="doOubli('${cid}','${sid}')">${ico('backpack')} Oubli d'affaires : gain d'XP bloqué 1 h</button>
     ${lossGroupsHTML(c, s, 'sheet')}<h3>Autre montant</h3>
-    <div class="quick">${[1, 2, 3, 5, 10].map(n => `<button class="chip" onclick="document.getElementById('r-n').value=${n}">${n}</button>`).join('')}</div>
+    <div class="quick">${[1, 2, 3, 5, 10].map(n => `<button class="chip" onclick="xin(this,'r-n').value=${n}">${n}</button>`).join('')}</div>
     <label>Nombre d'XP à retirer</label><input type="number" inputmode="numeric" id="r-n" min="1" placeholder="Ex. 2">
     <label>Motif (facultatif)</label><input type="text" id="r-m" placeholder="Ex. Bavardages">
     <p class="muted" style="margin-top:10px;font-size:14px">Un retrait baisse aussi le total d'XP gagnés utilisé pour le podium.</p>
-    <button class="btn primary wide" onclick="doRemove('${cid}','${sid}')">Retirer</button>`);
+    <button class="btn primary wide" onclick="doRemove('${cid}','${sid}',this)">Retirer</button>`);
   const rs = document.querySelector('#layer .sheet'); if (rs) rs.dataset.rem = '1';
 }
-function doRemove(cid, sid) {
-  const n = parseInt($('r-n').value, 10);
+function doRemove(cid, sid, el) {
+  const n = parseInt(xin(el, 'r-n').value, 10);
   if (!n || n < 1) { toast("Entre un nombre d'XP"); return; }
-  const c = getClass(cid), s = getStudent(c, sid), m = $('r-m').value.trim();
+  const c = getClass(cid), s = getStudent(c, sid), m = xin(el, 'r-m').value.trim();
   const u = snapUndo([s]);
   const real = Math.min(n, s.xp);
   s.xp -= real; s.total = Math.max(0, s.total - n);
